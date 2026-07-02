@@ -121,6 +121,8 @@ Configured on the principle of least privilege.
 ### 5.7 Application Deployment on the Private EC2
 Connect over Session Manager (no SSH), then deploy the World Cup tracker under PM2. Outbound package installs reach the internet through the NAT Gateway.
 
+![alt text](images/image-10.png)
+
 ```bash
 # install runtime
 sudo apt update && sudo apt install -y nodejs npm git
@@ -136,11 +138,17 @@ npm ci --omit=dev
 pm2 start ecosystem.config.js
 pm2 save
 
+
 # verify locally on the app port
 curl http://localhost:3000/api/health
 ```
 
-
+![alt text](images/image-11.png)
+```
+# verify from the public subnet
+curl http://<Private-IP>:3000/api/health
+```
+![alt text](images/image-12.png)
 
 ### 5.8 NGINX Reverse Proxy Configuration
 On the public instance, NGINX listens on port 80 and forwards to the private instance on the app port over the VPC's private network. Full file: [`nginx/reverse-proxy.conf`](nginx/reverse-proxy.conf).
@@ -155,25 +163,19 @@ sudo systemctl restart nginx
 ```
 
 ```nginx
-upstream wc_backend {
-    server 10.0.129.57:3000;      # private app server IP : app port
-}
 server {
     listen 80;
-    server_name _;
-    location /api/stream {         # SSE endpoint — no buffering, long timeout
-        proxy_pass http://wc_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Connection '';
-        proxy_buffering off;
-        proxy_read_timeout 3600s;
-    }
+    server_name your-domain-or-public-ip;
+
     location / {
-        proxy_pass http://wc_backend;
-        proxy_set_header Host              $host;
-        proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://<PRIVATE_INSTANCE_IP>:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 }
 ```
@@ -206,11 +208,14 @@ aws ssm start-session --target i-<private-instance-id> --region us-east-1 --prof
 
 ```bash
 # from the public proxy → private app over the private network
-curl http://10.0.129.57:3000/api/health
+curl http://<private-app-server-ip:3000>/api/health
 
 # from anywhere → proxy → app
 curl http://<public-ec2-ip>/api/health
 ```
+
+![alt text](images/image-13.png)
+
 
 
 
