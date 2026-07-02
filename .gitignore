@@ -1,0 +1,17 @@
+# Secrets / keys — never commit
+*.pem
+*.key
+*.ppk
+*.pub
+id_rsa*
+.env
+.env.*
+*token*
+credentials*
+.aws/
+.ssh/
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
